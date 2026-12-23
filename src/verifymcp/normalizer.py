@@ -23,7 +23,7 @@ from itertools import islice
 from typing import Any
 
 from .errors import NormalizationError
-from .policy import CompiledPolicy, PathMatcher
+from .policy import CompiledPolicy
 
 MAX_DECODE_DEPTH = 8
 MAX_VARIANTS_PER_STRING = 64
@@ -281,7 +281,6 @@ class NormalizedArguments:
     paths: tuple[PathObservation, ...]
     shell_tokens: tuple[ShellTokenObservation, ...]
     commands: tuple[CommandObservation, ...]
-    text_values: tuple[str, ...]
     sql_texts: tuple[str, ...]
     sql_keyword_texts: tuple[str, ...]
     fragments: tuple[str, ...]
@@ -2056,15 +2055,8 @@ def normalize_arguments(
         paths=tuple(paths),
         shell_tokens=tuple(shell_tokens),
         commands=tuple(commands),
-        text_values=tuple(all_texts),
         sql_texts=tuple(sql_texts),
         sql_keyword_texts=tuple(sql_keyword_texts),
         fragments=tuple(fragments),
         max_decode_depth=max_depth,
     )
-
-
-def path_is_sensitive(obs: PathObservation | ShellTokenObservation, matcher: PathMatcher) -> bool:
-    """Check a path observation against a sensitive-source matcher."""
-
-    return matcher.matches_any(obs.value, obs.resolved)

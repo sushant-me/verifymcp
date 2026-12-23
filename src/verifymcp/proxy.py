@@ -188,7 +188,6 @@ class MessageOutcome:
 
     forward: bool
     response: Any = None
-    batch_response: bool = False
 
 
 def _notification(payload: dict[str, Any]) -> bool:
@@ -272,7 +271,7 @@ def process_payload(
         responses = _batch_rejection_responses(pipeline, payload, session_id)
         if not responses:
             return MessageOutcome(forward=False)
-        return MessageOutcome(forward=False, response=responses, batch_response=True)
+        return MessageOutcome(forward=False, response=responses)
 
     return MessageOutcome(
         forward=False,

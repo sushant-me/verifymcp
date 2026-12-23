@@ -437,9 +437,6 @@ class PathMatcher:
             raw_parts[0] if len(raw_parts) == 1 else z3.Union(*raw_parts),
         )
 
-    def matches_allowed(self, resolved_path: str) -> bool:
-        return any(item.absolute.python.fullmatch(resolved_path) for item in self.compiled)
-
     def matches_any(self, raw_path: str, resolved_path: str) -> bool:
         for item in self.compiled:
             if (

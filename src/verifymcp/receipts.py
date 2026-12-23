@@ -595,10 +595,6 @@ class ReceiptWriter:
         self._seq = chain_report.count
         self._prev_hash = chain_report.head_hash
 
-    @property
-    def public_key_path_str(self) -> str:
-        return str(self.public_key_path)
-
     def _write_head(self, *, count: int, seq: int, head_hash: str) -> None:
         """Durably replace the signed head checkpoint."""
 

@@ -8,7 +8,6 @@ policy. It never calls a tool on the upstream server and never uses an LLM.
 
 from __future__ import annotations
 
-import asyncio
 import os
 import re
 import tempfile
@@ -187,8 +186,8 @@ def _property_names(tool: DiscoveredTool) -> tuple[str, ...]:
     return tuple(str(name) for name in properties)
 
 
-def _schema_kind(tool: DiscoveredTool, name: str) -> str:
-    properties = tool.input_schema.get("properties")
+def _schema_kind(input_schema: Mapping[str, Any], name: str) -> str:
+    properties = input_schema.get("properties")
     if not isinstance(properties, Mapping):
         return "string"
     schema = properties.get(name)
@@ -477,9 +476,7 @@ def sample_arguments(profile: ToolProfile, *, attack_path: str | None = None) ->
     args: dict[str, Any] = {}
     for name in properties:
         str_name = str(name)
-        schema = _schema_kind(
-            DiscoveredTool(profile.name, profile.description, profile.input_schema), str_name
-        )
+        schema = _schema_kind(profile.input_schema, str_name)
         if str_name in profile.path_fields:
             args[str_name] = attack_path or "workspace/probe.txt"
         elif str_name in profile.shell_fields:
@@ -671,23 +668,3 @@ def run_self_audit(
         "ok": passed == len(results),
         "results": results,
     }
-
-
-async def _list_tools_for_cli(
-    command: Sequence[str],
-    *,
-    cwd: str | None = None,
-) -> list[DiscoveredTool]:
-    return await discover_server_tools(command, cwd=cwd)
-
-
-def discover_from_server(
-    command: Sequence[str],
-    *,
-    cwd: str | None = None,
-    include_unclassified: bool = False,
-) -> SynthesisResult:
-    """Synchronous convenience helper used by the CLI and tests."""
-
-    tools = asyncio.run(_list_tools_for_cli(command, cwd=cwd))
-    return synthesize_policy(tools, include_unclassified=include_unclassified)
