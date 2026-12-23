@@ -25,10 +25,19 @@ def _run(args: list[str], *, cwd: Path = PROJECT_ROOT, timeout: float = 30.0):
 def test_version_and_help() -> None:
     version = _run(["--version"])
     assert version.returncode == 0
-    assert "verifymcp 2.0.0" in version.stdout
+    assert "verifymcp 2.1.0" in version.stdout
     help_result = _run(["--help"])
     assert help_result.returncode == 0
-    for command in ("run", "run-http", "verify-receipts", "keygen", "check-policy", "check-call"):
+    for command in (
+        "run",
+        "run-http",
+        "verify-receipts",
+        "keygen",
+        "check-policy",
+        "check-call",
+        "discover",
+        "autopilot",
+    ):
         assert command in help_result.stdout
 
 

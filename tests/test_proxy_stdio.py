@@ -14,6 +14,7 @@ from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.shared.exceptions import MCPError
 
+from verifymcp import __version__
 from verifymcp.receipts import verify_receipts_file
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -164,7 +165,7 @@ def test_raw_stdio_protocol_denials_parse_errors_and_stdout_purity(tmp_path: Pat
     ]
     completed = _run_raw(tmp_path, lines, call_log=call_log)
     assert completed.returncode == 0, completed.stderr.decode()
-    assert b"verifymcp 2.0.0 | fail-closed" in completed.stderr
+    assert f"verifymcp {__version__} | fail-closed".encode() in completed.stderr
     assert b"verdict=DENY rule=workspace_jail" in completed.stderr
     stdout_text = completed.stdout.decode()
     values = _json_lines(completed.stdout)

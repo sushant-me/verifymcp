@@ -26,6 +26,15 @@ uv run verifymcp run \
   -- python examples/mock_mcp_server.py
 ```
 
+For a one-command drop-in that discovers the server, synthesizes and audits a policy, then starts the proxy:
+
+```bash
+uv run verifymcp autopilot --workspace "$PWD" --audit-dir ./audit \
+  -- python examples/mock_mcp_server.py
+```
+
+`autopilot` and `run` both speak standard MCP over stdio, so they work with any MCP-speaking LLM, harness, or editor. `run-http` provides the same gate for streamable-HTTP clients.
+
 MCP client configuration for the bundled mock server:
 
 ```json
@@ -68,6 +77,8 @@ The HTTP proxy binds to loopback by default. It refuses non-loopback binds unles
 | `verifymcp keygen --out audit` | Create an Ed25519 signing keypair |
 | `verifymcp check-policy --policy P [--json]` | Validate a policy and print its digest |
 | `verifymcp check-call --tool T --arguments JSON` | Evaluate a call locally |
+| `verifymcp discover --output P -- <mcp-command>` | List server tools, synthesize a policy, and self-audit it locally |
+| `verifymcp autopilot --audit-dir D -- <mcp-command>` | Discover, audit, and immediately proxy a stdio MCP server |
 | `verifymcp --version` | Print version |
 
 Run `uv run verifymcp <command> --help` for options.

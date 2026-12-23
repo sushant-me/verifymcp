@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from verifymcp import __version__
 from verifymcp.errors import ReceiptIntegrityError
 from verifymcp.pipeline import ToolCallPipeline
 from verifymcp.policy import CompiledPolicy
@@ -164,5 +165,5 @@ def test_tool_call_pipeline_records_policy_identity(
     assert decision.receipt is not None
     assert decision.receipt["policy_version"] == policy.version
     assert decision.receipt["policy_sha256"] == policy.source_sha256
-    assert decision.receipt["software_version"] == "2.0.0"
+    assert decision.receipt["software_version"] == __version__
     assert len(decision.receipt["request_sha256"]) == 64

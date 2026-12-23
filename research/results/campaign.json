@@ -6,31 +6,31 @@
       "cases": 5000,
       "fail_closed_timeouts": 0,
       "passed": 5000,
-      "seconds": 6.443
+      "seconds": 23.348
     },
     "path_confinement": {
       "cases": 5000,
       "fail_closed_timeouts": 0,
       "passed": 5000,
-      "seconds": 4.776
+      "seconds": 19.991
     },
     "python_z3_glob_agreement": {
       "cases": 5000,
       "fail_closed_timeouts": 0,
       "passed": 5000,
-      "seconds": 5.437
+      "seconds": 28.616
     },
     "strict_json_roundtrip_and_rejection": {
       "cases": 5000,
       "fail_closed_timeouts": 0,
       "passed": 5000,
-      "seconds": 0.042
+      "seconds": 0.1
     },
     "taint_monotonic_and_trifecta": {
       "cases": 5000,
       "fail_closed_timeouts": 0,
       "passed": 5000,
-      "seconds": 4.067
+      "seconds": 13.05
     }
   },
   "fail_closed_timeouts": 0,

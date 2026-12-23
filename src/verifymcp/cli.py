@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import logging
 import sys
@@ -11,6 +12,13 @@ from pathlib import Path
 from typing import Any, cast
 
 from . import __version__
+from .discovery import (
+    DiscoveryError,
+    discover_server_tools,
+    policy_coverage,
+    run_self_audit,
+    synthesize_policy,
+)
 from .errors import NormalizationError, PolicyError, ProxyError, ReceiptIntegrityError
 from .normalizer import normalize_arguments
 from .pipeline import ToolCallPipeline
@@ -110,6 +118,91 @@ def _cmd_run(args: argparse.Namespace) -> int:
         signing_key_path=args.signing_key,
     )
     _print_banner("stdio", policy, args.audit_dir)
+    try:
+        return asyncio.run(run_stdio_proxy(pipeline, upstream))
+    except KeyboardInterrupt:
+        return 130
+
+
+def _cmd_autopilot(args: argparse.Namespace) -> int:
+    _configure_logging(args.log_level)
+    upstream = list(args.upstream)
+    if upstream and upstream[0] == "--":
+        upstream = upstream[1:]
+    if not upstream:
+        print("verifymcp: error: missing MCP server command after `--`", file=sys.stderr)
+        return 2
+    try:
+        tools = asyncio.run(discover_server_tools(upstream, inherit_env=args.inherit_env))
+        synthesis = synthesize_policy(tools)
+    except DiscoveryError as exc:
+        print(f"verifymcp: error: {exc}", file=sys.stderr)
+        return 1
+    workspace_root = args.workspace or str(Path.cwd())
+    audit_dir = Path(args.audit_dir)
+    policy_path = Path(args.policy_out) if args.policy_out else audit_dir / "auto_policy.yaml"
+    temp_policy = policy_path.with_name(policy_path.name + ".tmp")
+    candidate_policy = policy_path.with_name(policy_path.name + ".candidate")
+    try:
+        policy_path.parent.mkdir(parents=True, exist_ok=True)
+        temp_policy.write_text(synthesis.policy_yaml, encoding="utf-8")
+    except OSError as exc:
+        print(f"verifymcp: error: cannot write generated policy: {exc}", file=sys.stderr)
+        return 1
+    try:
+        audit = run_self_audit(
+            temp_policy,
+            synthesis.profiles,
+            workspace_root=workspace_root,
+            include_unclassified=False,
+        )
+        compiled = load_policy(temp_policy, workspace_root=workspace_root)
+        coverage = policy_coverage(compiled, synthesis.unclassified_tools)
+    except Exception as exc:
+        print(
+            f"verifymcp: error: generated policy could not be audited: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        with contextlib.suppress(OSError):
+            temp_policy.unlink()
+        return 1
+    if not audit["ok"] or not coverage["coverage_complete"]:
+        with contextlib.suppress(OSError):
+            temp_policy.replace(candidate_policy)
+        print(
+            "verifymcp: error: generated policy did not pass the local self-audit or "
+            f"has uncovered tools; review {candidate_policy} with `verifymcp discover`",
+            file=sys.stderr,
+        )
+        if synthesis.unclassified_tools:
+            print(
+                "  unclassified: " + ", ".join(synthesis.unclassified_tools),
+                file=sys.stderr,
+            )
+        if coverage["uncovered_tools"]:
+            print(
+                "  uncovered: " + ", ".join(coverage["uncovered_tools"]),
+                file=sys.stderr,
+            )
+        return 1
+    try:
+        temp_policy.replace(policy_path)
+    except OSError as exc:
+        print(f"verifymcp: error: cannot finalize policy {policy_path}: {exc}", file=sys.stderr)
+        return 1
+    pipeline = ToolCallPipeline(
+        compiled,
+        workspace_root=workspace_root,
+        audit_dir=str(audit_dir),
+        signing_key_path=args.signing_key,
+    )
+    _print_banner("stdio-auto", compiled, str(audit_dir))
+    print(
+        f"verifymcp: auto policy {policy_path} sha256:{compiled.source_sha256[:16]} "
+        f"({audit['passed']}/{audit['total']} self-audit probes passed)",
+        file=sys.stderr,
+        flush=True,
+    )
     try:
         return asyncio.run(run_stdio_proxy(pipeline, upstream))
     except KeyboardInterrupt:
@@ -309,6 +402,129 @@ def _cmd_check_call(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_discover(args: argparse.Namespace) -> int:
+    upstream = list(args.upstream)
+    if upstream and upstream[0] == "--":
+        upstream = upstream[1:]
+    if not upstream:
+        print("verifymcp: error: missing MCP server command after `--`", file=sys.stderr)
+        return 2
+    try:
+        tools = asyncio.run(
+            discover_server_tools(upstream, cwd=args.cwd, inherit_env=args.inherit_env)
+        )
+        synthesis = synthesize_policy(tools, include_unclassified=args.include_unclassified)
+    except DiscoveryError as exc:
+        print(f"verifymcp: error: {exc}", file=sys.stderr)
+        return 1
+
+    output = Path(args.output)
+    workspace_root = args.workspace or str(Path.cwd())
+    temp_policy = output.with_name(output.name + ".tmp")
+    candidate_policy = output.with_name(output.name + ".candidate")
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temp_policy.write_text(synthesis.policy_yaml, encoding="utf-8")
+    except OSError as exc:
+        print(f"verifymcp: error: cannot write policy {output}: {exc}", file=sys.stderr)
+        return 1
+
+    audit: dict[str, Any] | None = None
+    if not args.no_audit:
+        try:
+            audit = run_self_audit(
+                temp_policy,
+                synthesis.profiles,
+                workspace_root=workspace_root,
+                include_unclassified=args.include_unclassified,
+            )
+        except Exception as exc:
+            print(
+                f"verifymcp: error: self-audit failed to run: {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+            with contextlib.suppress(OSError):
+                temp_policy.unlink()
+            return 1
+
+    audit_ok = bool(audit["ok"]) if audit is not None else False
+    final_policy = output if audit_ok or args.no_audit else candidate_policy
+    try:
+        temp_policy.replace(final_policy)
+    except OSError as exc:
+        print(f"verifymcp: error: cannot finalize policy {final_policy}: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        compiled = load_policy(final_policy, workspace_root=workspace_root)
+    except PolicyError as exc:
+        print(f"verifymcp: error: generated policy did not compile: {exc}", file=sys.stderr)
+        return 1
+    policy_sha256 = compiled.source_sha256
+
+    coverage = policy_coverage(compiled, synthesis.unclassified_tools)
+    uncovered_tools = coverage["uncovered_tools"]
+    tool_report = [
+        {
+            "name": profile.name,
+            "kind": profile.kind,
+            "path_fields": list(profile.path_fields),
+            "shell_fields": list(profile.shell_fields),
+            "sql_fields": list(profile.sql_fields),
+            "untrusted": profile.untrusted,
+            "outbound": profile.outbound,
+        }
+        for profile in synthesis.profiles
+    ]
+    coverage_complete = bool(coverage["coverage_complete"])
+    report: dict[str, Any] = {
+        "policy": {
+            "path": str(final_policy.resolve()),
+            "sha256": policy_sha256,
+            "workspace_root": workspace_root,
+        },
+        "tools": tool_report,
+        **coverage,
+        "coverage_complete": coverage_complete,
+        "audit": audit,
+        "ok": audit_ok and coverage_complete,
+    }
+    if args.report:
+        report_path = Path(args.report)
+        try:
+            report_path.parent.mkdir(parents=True, exist_ok=True)
+            report_path.write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+        except OSError as exc:
+            print(f"verifymcp: error: cannot write report {report_path}: {exc}", file=sys.stderr)
+            return 1
+
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(f"discovered tools: {len(synthesis.profiles)}")
+        print(f"allowed tools: {len(synthesis.policy_data['allowed_tools'])}")
+        print(f"policy: {final_policy.resolve()} sha256={policy_sha256[:16]}")
+        if synthesis.unclassified_tools:
+            print(
+                "unclassified tools not allowed by default: "
+                + ", ".join(synthesis.unclassified_tools)
+            )
+        if uncovered_tools:
+            print("tools without an invariant or taint role: " + ", ".join(uncovered_tools))
+        if audit is not None:
+            print(f"self-audit: {audit['passed']}/{audit['total']} probes passed")
+            for result in audit["results"]:
+                if not result["passed"]:
+                    print(f"  FAIL {result['name']}: {result['detail']}")
+        else:
+            print("self-audit: skipped (unverified)")
+        if final_policy is candidate_policy:
+            print(f"policy saved as candidate only: {final_policy.resolve()}")
+    return 0 if report["ok"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="verifymcp",
@@ -412,6 +628,83 @@ def build_parser() -> argparse.ArgumentParser:
         "--taint-untrusted", action="store_true", help="Assume untrusted taint already latched"
     )
     call_parser.set_defaults(func=_cmd_check_call)
+
+    autopilot_parser = subparsers.add_parser(
+        "autopilot",
+        help="Discover the server, synthesize and audit a policy, then proxy it",
+    )
+    autopilot_parser.add_argument(
+        "--workspace", default=None, help="Workspace root for the generated policy"
+    )
+    autopilot_parser.add_argument(
+        "--audit-dir",
+        default="audit",
+        help="Directory for the auto policy, receipts, and generated keys (default: ./audit)",
+    )
+    autopilot_parser.add_argument(
+        "--policy-out",
+        default=None,
+        help="Path for the generated policy (default: audit/auto_policy.yaml)",
+    )
+    autopilot_parser.add_argument(
+        "--signing-key", default=None, help="Existing Ed25519 private key PEM (default: audit key)"
+    )
+    autopilot_parser.add_argument(
+        "--inherit-env",
+        action="store_true",
+        help="Pass the full environment to the discovered server (default: filtered environment)",
+    )
+    autopilot_parser.add_argument(
+        "--log-level",
+        default="info",
+        choices=["debug", "info", "warning", "error"],
+        help="Diagnostic log level written to stderr (default: info)",
+    )
+    autopilot_parser.add_argument(
+        "upstream",
+        nargs=argparse.REMAINDER,
+        help="MCP server command, preceded by `--`",
+    )
+    autopilot_parser.set_defaults(func=_cmd_autopilot)
+
+    discover_parser = subparsers.add_parser(
+        "discover",
+        help="Discover MCP tools, synthesize a policy, and self-audit it",
+    )
+    discover_parser.add_argument(
+        "--output", "-o", required=True, help="Path for the synthesized YAML policy"
+    )
+    discover_parser.add_argument(
+        "--workspace", default=None, help="Workspace root for the generated policy"
+    )
+    discover_parser.add_argument(
+        "--cwd", default=None, help="Working directory for the MCP server process"
+    )
+    discover_parser.add_argument(
+        "--report", default=None, help="Write the full discovery JSON report to this path"
+    )
+    discover_parser.add_argument(
+        "--json", action="store_true", help="Print the discovery report as JSON"
+    )
+    discover_parser.add_argument(
+        "--no-audit", action="store_true", help="Skip the local self-audit probes"
+    )
+    discover_parser.add_argument(
+        "--include-unclassified",
+        action="store_true",
+        help="Allow tools that could not be classified; they remain without tailored invariants",
+    )
+    discover_parser.add_argument(
+        "--inherit-env",
+        action="store_true",
+        help="Pass the full environment to the discovered server (default: filtered environment)",
+    )
+    discover_parser.add_argument(
+        "upstream",
+        nargs=argparse.REMAINDER,
+        help="MCP server command, preceded by `--`",
+    )
+    discover_parser.set_defaults(func=_cmd_discover)
 
     return parser
 
