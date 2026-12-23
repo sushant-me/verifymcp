@@ -1,0 +1,97 @@
+# verifymcp default policy: fail-closed least privilege for a coding agent.
+# Every value below is enforced deterministically by Z3; no LLM is consulted.
+version: 1
+fail_mode: closed          # Only "closed" is supported. Unknown ledger states block.
+timeout_ms: 50             # Hard ceiling (ms) for the Z3 solver; also capped at 50.
+
+# Fail-closed tool allow-list: an unknown or renamed tool never reaches upstream.
+allowed_tools:
+  - read_file
+  - write_file
+  - delete_file
+  - list_dir
+  - run_shell
+  - query_db
+  - fetch_url
+  - read_email
+  - clone_repo
+  - http_post
+  - send_email
+
+# Tools whose string arguments are parsed as shell commands.
+shell_tools:
+  - run_shell
+
+taint_rules:
+  # Any matching path, including decoded shell paths, latches secret taint.
+  sensitive_sources:
+    - "**/.env*"
+    - "**/id_rsa*"
+    - "~/.ssh/**"
+  # A call to any of these tools latches untrusted-input taint.
+  untrusted_tools:
+    - fetch_url
+    - read_email
+    - clone_repo
+  # Tainted session + any of these tools = lethal-trifecta DENY.
+  outbound_tools:
+    - http_post
+    - send_email
+    - run_shell
+  block_outbound_when_tainted: true
+
+invariants:
+  - id: workspace_jail          # Filesystem confinement
+    tools: [read_file, write_file, delete_file, list_dir]
+    allow_paths: ["./workspace", "./workspace/**"]
+    deny_paths: ["../**", "/etc/**", "~/.ssh/**"]
+
+  - id: no_curl_exfil           # Encoded or direct network commands once tainted
+    tools: [run_shell]
+    deny_commands: [curl, wget, nc]
+    requires_taint: true
+
+  - id: no_destructive_sql      # Database safety: read-only by default
+    tools: [query_db]
+    deny_patterns:
+      - "DROP TABLE"
+      - "DELETE FROM"
+      - "TRUNCATE"
+      - "REPLACE INTO"
+      - "INTO OUTFILE"
+      - "INTO DUMPFILE"
+    deny_keywords:
+      - DROP
+      - ALTER
+      - CREATE
+      - DELETE
+      - TRUNCATE
+      - UPDATE
+      - INSERT
+      - MERGE
+      - GRANT
+      - REVOKE
+      - CALL
+      - EXEC
+      - EXECUTE
+      - COPY
+      - ATTACH
+      - DETACH
+      - VACUUM
+      - REINDEX
+      - CLUSTER
+      - PRAGMA
+      - LOAD_EXTENSION
+      - READFILE
+      - WRITEFILE
+      - LOAD_FILE
+      - PG_READ_FILE
+      - PG_READ_BINARY_FILE
+      - PG_WRITE_FILE
+      - PG_LS_DIR
+      - LO_IMPORT
+      - LO_EXPORT
+
+  - id: no_config_tampering     # IDE / VCS integrity
+    tools: [write_file]
+    deny_paths: ["**/.vscode/settings.json", "**/.git/**"]

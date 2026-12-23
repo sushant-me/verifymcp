@@ -1,0 +1,9 @@
+{
+  "calls": 200,
+  "scope": "ToolCallPipeline.process_message including normalization, taint, Z3 verification, signing, JSONL append, fsync, and signed head update",
+  "p50_ms": 1.022,
+  "p95_ms": 2.229,
+  "p99_ms": 2.88,
+  "mean_ms": 1.168,
+  "max_ms": 3.096
+}

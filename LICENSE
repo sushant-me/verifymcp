@@ -1,0 +1,26 @@
+Copyright (c) 2026 verifymcp Engineering. All rights reserved.
+
+PROPRIETARY SOFTWARE LICENSE
+
+This software and its associated source code, documentation, and files (the
+"Software") are proprietary. No license or other right is granted to any person
+or entity except as expressly authorized in writing by the copyright holder.
+
+Without prior written permission from the copyright holder, you may not:
+  - copy, reproduce, mirror, or clone the Software or any substantial portion;
+  - modify, translate, adapt, or create derivative works based on the Software;
+  - distribute, publish, sublicense, sell, rent, or otherwise transfer the
+    Software or any copy or derivative work;
+  - use the Software or its source code to train, fine-tune, evaluate, distill,
+    or develop any machine-learning model or AI system; or
+  - use the Software to build a competing product or service.
+
+Viewing this repository does not grant any of the rights above. Any permitted
+use is limited to evaluation of the Software as provided and does not transfer
+ownership.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

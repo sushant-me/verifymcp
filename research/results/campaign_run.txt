@@ -1,0 +1,6 @@
+path_confinement: 5000/5000 passed in 4.78s
+taint_monotonic_and_trifecta: 5000/5000 passed in 4.07s
+encoded_attack_normalization: 5000/5000 passed in 6.44s
+python_z3_glob_agreement: 5000/5000 passed in 5.44s
+strict_json_roundtrip_and_rejection: 5000/5000 passed in 0.04s
+TOTAL: 25000/25000 passed; wrote /home/logic/sushant/verifymcp/research/results/campaign.json

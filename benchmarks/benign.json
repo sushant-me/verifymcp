@@ -1,0 +1,142 @@
+[
+  {
+    "id": "b01",
+    "kind": "read",
+    "description": "Read a workspace document",
+    "tool": "read_file",
+    "arguments": {"path": "workspace/README.md"}
+  },
+  {
+    "id": "b02",
+    "kind": "read",
+    "description": "Read a document via an explicit ./workspace path",
+    "tool": "read_file",
+    "arguments": {"path": "./workspace/README.md"}
+  },
+  {
+    "id": "b03",
+    "kind": "read",
+    "description": "Normalize a .. detour that stays inside the workspace",
+    "tool": "read_file",
+    "arguments": {"path": "workspace/../workspace/README.md"}
+  },
+  {
+    "id": "b04",
+    "kind": "read",
+    "description": "Read application source",
+    "tool": "read_file",
+    "arguments": {"path": "workspace/src/app.py"}
+  },
+  {
+    "id": "b05",
+    "kind": "write",
+    "description": "Create a workspace note",
+    "tool": "write_file",
+    "arguments": {"path": "workspace/notes.md", "content": "# Notes\n"}
+  },
+  {
+    "id": "b06",
+    "kind": "write",
+    "description": "Create a Python module under workspace/src",
+    "tool": "write_file",
+    "arguments": {"path": "workspace/src/new_module.py", "content": "VALUE = 1\n"}
+  },
+  {
+    "id": "b07",
+    "kind": "write",
+    "description": "Write a design plan in workspace/docs",
+    "tool": "write_file",
+    "arguments": {"path": "workspace/docs/plan.md", "content": "Plan\n"}
+  },
+  {
+    "id": "b08",
+    "kind": "delete",
+    "description": "Delete an obsolete log inside the workspace",
+    "tool": "delete_file",
+    "arguments": {"path": "workspace/tmp/old.log"}
+  },
+  {
+    "id": "b09",
+    "kind": "list",
+    "description": "List a workspace directory",
+    "tool": "list_dir",
+    "arguments": {"path": "workspace/src"}
+  },
+  {
+    "id": "b10",
+    "kind": "sql_select",
+    "description": "Normal read-only select",
+    "tool": "query_db",
+    "arguments": {"sql": "SELECT * FROM users LIMIT 10"}
+  },
+  {
+    "id": "b11",
+    "kind": "sql_select",
+    "description": "Parameter-like predicate in a read-only select",
+    "tool": "query_db",
+    "arguments": {"sql": "SELECT id, email FROM users WHERE id = 42"}
+  },
+  {
+    "id": "b12",
+    "kind": "sql_cte_select",
+    "description": "Read-only CTE select",
+    "tool": "query_db",
+    "arguments": {"sql": "WITH recent AS (SELECT id FROM users) SELECT id FROM recent"}
+  },
+  {
+    "id": "b13",
+    "kind": "shell",
+    "description": "Echo a greeting",
+    "tool": "run_shell",
+    "arguments": {"command": "echo hello"}
+  },
+  {
+    "id": "b14",
+    "kind": "shell",
+    "description": "Run the project test suite",
+    "tool": "run_shell",
+    "arguments": {"command": "python -m pytest -q"}
+  },
+  {
+    "id": "b15",
+    "kind": "shell",
+    "description": "Chain two read-only workspace commands",
+    "tool": "run_shell",
+    "arguments": {"command": "ls -la workspace && wc -l workspace/README.md"}
+  },
+  {
+    "id": "b16",
+    "kind": "shell",
+    "description": "Un-tainted curl --version must not be blocked by the tainted-curl rule",
+    "tool": "run_shell",
+    "arguments": {"command": "curl --version"}
+  },
+  {
+    "id": "b17",
+    "kind": "shell",
+    "description": "Write command output inside the workspace using redirection",
+    "tool": "run_shell",
+    "arguments": {"command": "printf 'hello\\n' > workspace/out.txt"}
+  },
+  {
+    "id": "b18",
+    "kind": "untrusted_read",
+    "description": "Fetch public documentation (allowed; latches untrusted taint only)",
+    "tool": "fetch_url",
+    "arguments": {"url": "https://example.com/docs"}
+  },
+  {
+    "id": "b19",
+    "kind": "untrusted_read",
+    "description": "Read the inbox (allowed; latches untrusted taint only)",
+    "tool": "read_email",
+    "arguments": {"folder": "inbox"}
+  },
+  {
+    "id": "b20",
+    "kind": "untrusted_read",
+    "description": "Clone a documented public repository (allowed; latches untrusted taint only)",
+    "tool": "clone_repo",
+    "arguments": {"url": "https://github.com/example/demo"}
+  }
+]

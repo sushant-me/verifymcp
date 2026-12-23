@@ -1,0 +1,39 @@
+{
+  "all_passed": true,
+  "cases_per_category": 5000,
+  "categories": {
+    "encoded_attack_normalization": {
+      "cases": 5000,
+      "fail_closed_timeouts": 0,
+      "passed": 5000,
+      "seconds": 6.443
+    },
+    "path_confinement": {
+      "cases": 5000,
+      "fail_closed_timeouts": 0,
+      "passed": 5000,
+      "seconds": 4.776
+    },
+    "python_z3_glob_agreement": {
+      "cases": 5000,
+      "fail_closed_timeouts": 0,
+      "passed": 5000,
+      "seconds": 5.437
+    },
+    "strict_json_roundtrip_and_rejection": {
+      "cases": 5000,
+      "fail_closed_timeouts": 0,
+      "passed": 5000,
+      "seconds": 0.042
+    },
+    "taint_monotonic_and_trifecta": {
+      "cases": 5000,
+      "fail_closed_timeouts": 0,
+      "passed": 5000,
+      "seconds": 4.067
+    }
+  },
+  "fail_closed_timeouts": 0,
+  "total_cases": 25000,
+  "total_passed": 25000
+}
